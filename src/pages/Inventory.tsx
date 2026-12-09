@@ -474,15 +474,20 @@ export default function Inventory() {
   };
 
   const buildManualGroups = (): ManualGroup[] => {
-    const filtered = data;
+    const typeKey = (item: { glass_type?: string | null }) =>
+      (item.glass_type ?? '').trim().toLowerCase();
+    const filtered = [...data].sort(
+      (a: any, b: any) => inventorySort(a, b) || typeKey(a).localeCompare(typeKey(b)),
+    );
 
     const groups: ManualGroup[] = [];
     let currentLabel = '';
     let currentItems: ManualGroup['items'] = [];
     for (const item of filtered) {
       const mm = item.thickness_mm != null ? `${item.thickness_mm}mm` : 'No Thickness';
-      const colorLabel = (item.color ?? 'No Color').trim();
-      const label = `${mm} · ${colorLabel}`;
+      const colorLabel = (item.color ?? 'No Color').trim() || 'No Color';
+      const typeLabel = (item.glass_type ?? '').trim() || 'No Type';
+      const label = `${mm} · ${colorLabel} · ${typeLabel}`;
       if (label !== currentLabel) {
         if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems });
         currentLabel = label;
