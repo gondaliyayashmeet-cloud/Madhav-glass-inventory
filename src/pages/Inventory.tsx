@@ -12,7 +12,7 @@ import { useToast } from '../components/Toast';
 import { ExportButton } from '../components/ExportButton';
 import { exportGroupedData, exportManualBook, type ExportColumn, type ExportGroup, type ManualGroup } from '../lib/export';
 import { Search, Trash2, Pencil, Plus, Tag, Package, Zap, X, FileText, FileSpreadsheet, BookOpen } from 'lucide-react';
-import { sizeSortKey, inventorySort, inventorySearchRank } from '../lib/search';
+import { sizeSortKey, thicknessSortKey, colorSortKey, inventorySort, inventorySearchRank } from '../lib/search';
 
 export default function Inventory() {
   const { activeCompanyId, activeCompany, role } = useCompany();
@@ -476,9 +476,15 @@ export default function Inventory() {
   const buildManualGroups = (): ManualGroup[] => {
     const typeKey = (item: { glass_type?: string | null }) =>
       (item.glass_type ?? '').trim().toLowerCase();
-    const filtered = [...data].sort(
-      (a: any, b: any) => inventorySort(a, b) || typeKey(a).localeCompare(typeKey(b)),
-    );
+    const filtered = [...data].sort((a: any, b: any) => {
+      const tDiff = thicknessSortKey(a.thickness_mm) - thicknessSortKey(b.thickness_mm);
+      if (tDiff !== 0) return tDiff;
+      const cDiff = colorSortKey(a.color) - colorSortKey(b.color);
+      if (cDiff !== 0) return cDiff;
+      const tDiff2 = typeKey(a).localeCompare(typeKey(b));
+      if (tDiff2 !== 0) return tDiff2;
+      return sizeSortKey(a.size) - sizeSortKey(b.size);
+    });
 
     const groups: ManualGroup[] = [];
     let currentLabel = '';
