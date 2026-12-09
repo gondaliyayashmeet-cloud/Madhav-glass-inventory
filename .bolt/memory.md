@@ -17,23 +17,20 @@
 
 - React + Vite + Tailwind CSS + JSX; Lucide React for icons; `@/` path alias for imports (maps to `src/`)
 - Print to Manual buttons appear in Inventory page header next to export button, grouped under "Print to Manual" label
-- Responsive header: full labels on laptop/desktop; on phone, labels hide and only compact A5/A4 buttons show
-- Other inventory header buttons also shorten labels on small screens to fit without crowding
-- `flex-wrap` used for header controls
-- Manual book PDF layout unchanged: portrait orientation, thickness/color combos as headings, sizes listed beneath with brand names adjacent, two-column size layout, automatic page flow
+- Responsive header: full labels on laptop/desktop; on phone, labels hide and only compact A5/A4 buttons show; other header buttons also shorten labels on small screens; `flex-wrap` used
+- Manual book PDF layout: portrait orientation, thickness/color combos as headings, sizes listed beneath with brand names adjacent, two-column size layout, automatic page flow
 
 ## Decisions, constraints & rationale
 
 - No extra UI/icon packages beyond lucide-react unless explicitly requested
 - Print to Manual moved from Quick Stock dialog to Inventory page per explicit user request
-- Print to Manual uses currently filtered inventory (search, brand, category, status filters applied) — reflects what's on screen
-- No longer depends on Quick Stock dialog being open
-- User reported "it does not work in this" — bug exists, not yet diagnosed or fixed
+- Print to Manual uses currently filtered inventory (search, brand, category, status filters applied)
+- Section/page flow reworked per user request: sections print strictly in order (e.g. 4 Clear, then 5 Clear, then 6 Clear); a section only moves to a fresh page when it truly can't fit remaining space — so if a section fits in leftover space it stays on the same page
+- Fixed defect where a section taller than one page silently lost overflow rows; oversized sections now continue on next page marked "(cont.)"
 - Responsive layout applied via Tailwind classes but not visually confirmed in a real browser
 
 ## Open questions & assumptions
 
-- What specifically "does not work" is unresolved — needs investigation on both phone and laptop
-- Whether the issue is PDF generation, button rendering, or responsive behavior is unknown
-- Print to Manual currently supports A5 and A4 only; other paper sizes may be requested later
+- User reported "it does not work in this" earlier — bug not yet diagnosed; unclear whether it's PDF generation, button rendering, or responsive behavior; needs testing on phone and laptop
+- Print to Manual supports A5 and A4 only; other paper sizes may be requested later
 - Assumed two-column size layout is sufficient; may need adjustment if size/brand count grows

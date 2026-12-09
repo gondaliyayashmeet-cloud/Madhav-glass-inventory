@@ -251,47 +251,6 @@ export function exportManualBook(
     const sizeColumnWidth = Math.min(paperSize === 'a5' ? 31 : 40, contentWidth * 0.3);
     const brandColumnWidth = (contentWidth - sizeColumnWidth) / brands.length;
     const groupTitleHeight = paperSize === 'a5' ? 8 : 10;
-    const tableHeight = groupTitleHeight + tableHeaderHeight + sizes.length * rowHeight;
-    const availableHeight = pageBottom - cursorY;
-
-    if (availableHeight < tableHeight && cursorY > margin + headerHeight) {
-      startPage(false);
-    }
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(paperSize === 'a5' ? 10 : 12);
-    doc.setTextColor(20, 35, 75);
-    doc.text(group.label, margin, cursorY + groupTitleHeight - 2);
-    cursorY += groupTitleHeight;
-
-    const top = cursorY;
-    const bottom = top + tableHeaderHeight + sizes.length * rowHeight;
-    const tableLeft = margin;
-    const sizeRight = tableLeft + sizeColumnWidth;
-
-    doc.setDrawColor(45, 65, 125);
-    doc.setLineWidth(0.35);
-    doc.line(tableLeft, top, margin + contentWidth, top);
-    doc.line(tableLeft, bottom, margin + contentWidth, bottom);
-    doc.line(tableLeft, top, tableLeft, bottom);
-    doc.line(sizeRight, top, sizeRight, bottom);
-
-    brands.forEach((brand, index) => {
-      const x = sizeRight + index * brandColumnWidth;
-      const right = x + brandColumnWidth;
-      doc.line(right, top, right, bottom);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(paperSize === 'a5' ? 7 : 8);
-      doc.setTextColor(25, 45, 105);
-      const lines = doc.splitTextToSize(brand, brandColumnWidth - 2);
-      doc.text(lines.slice(0, 2), x + brandColumnWidth / 2, top + 4, { align: 'center' });
-    });
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(paperSize === 'a5' ? 8 : 9);
-    doc.setTextColor(25, 45, 105);
-    doc.text('Size', tableLeft + 2, top + tableHeaderHeight / 2 + 1.5);
-    doc.line(tableLeft, top + tableHeaderHeight, margin + contentWidth, top + tableHeaderHeight);
 
     const stockByCell = new Map<string, string>();
     for (const item of group.items) {
@@ -309,27 +268,79 @@ export function exportManualBook(
       }
     }
 
-    sizes.forEach((size, rowIndex) => {
-      const rowTop = top + tableHeaderHeight + rowIndex * rowHeight;
-      const baseline = rowTop + rowHeight / 2 + 1.5;
-      doc.line(tableLeft, rowTop + rowHeight, margin + contentWidth, rowTop + rowHeight);
+    const rowsPerPage = Math.max(1, Math.floor(
+      (pageBottom - (margin + headerHeight) - groupTitleHeight - tableHeaderHeight) / rowHeight,
+    ));
+    const chunks: string[][] = [];
+    for (let i = 0; i < sizes.length; i += rowsPerPage) {
+      chunks.push(sizes.slice(i, i + rowsPerPage));
+    }
+
+    chunks.forEach((chunk, chunkIndex) => {
+      const tableHeight = groupTitleHeight + tableHeaderHeight + chunk.length * rowHeight;
+      const availableHeight = pageBottom - cursorY;
+
+      if (availableHeight < tableHeight && cursorY > margin + headerHeight) {
+        startPage(false);
+      }
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(paperSize === 'a5' ? 10 : 12);
+      doc.setTextColor(20, 35, 75);
+      doc.text(chunkIndex > 0 ? `${group.label} (cont.)` : group.label, margin, cursorY + groupTitleHeight - 2);
+      cursorY += groupTitleHeight;
+
+      const top = cursorY;
+      const bottom = top + tableHeaderHeight + chunk.length * rowHeight;
+      const tableLeft = margin;
+      const sizeRight = tableLeft + sizeColumnWidth;
+
+      doc.setDrawColor(45, 65, 125);
+      doc.setLineWidth(0.35);
+      doc.line(tableLeft, top, margin + contentWidth, top);
+      doc.line(tableLeft, bottom, margin + contentWidth, bottom);
+      doc.line(tableLeft, top, tableLeft, bottom);
+      doc.line(sizeRight, top, sizeRight, bottom);
+
+      brands.forEach((brand, index) => {
+        const x = sizeRight + index * brandColumnWidth;
+        const right = x + brandColumnWidth;
+        doc.line(right, top, right, bottom);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(paperSize === 'a5' ? 7 : 8);
+        doc.setTextColor(25, 45, 105);
+        const lines = doc.splitTextToSize(brand, brandColumnWidth - 2);
+        doc.text(lines.slice(0, 2), x + brandColumnWidth / 2, top + 4, { align: 'center' });
+      });
+
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(paperSize === 'a5' ? 8 : 9);
       doc.setTextColor(25, 45, 105);
-      doc.text(size, tableLeft + 2, baseline);
+      doc.text('Size', tableLeft + 2, top + tableHeaderHeight / 2 + 1.5);
+      doc.line(tableLeft, top + tableHeaderHeight, margin + contentWidth, top + tableHeaderHeight);
 
-      brands.forEach((brand, brandIndex) => {
-        const value = stockByCell.get(`${size}\\u0000${brand}`);
-        if (!value) return;
-        const x = sizeRight + brandIndex * brandColumnWidth + brandColumnWidth / 2;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(paperSize === 'a5' ? 9 : 10);
+      chunk.forEach((size, rowIndex) => {
+        const rowTop = top + tableHeaderHeight + rowIndex * rowHeight;
+        const baseline = rowTop + rowHeight / 2 + 1.5;
+        doc.line(tableLeft, rowTop + rowHeight, margin + contentWidth, rowTop + rowHeight);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(paperSize === 'a5' ? 8 : 9);
         doc.setTextColor(25, 45, 105);
-        doc.text(value, x, baseline, { align: 'center' });
-      });
-    });
+        doc.text(size, tableLeft + 2, baseline);
 
-    cursorY = bottom + groupGap;
+        brands.forEach((brand, brandIndex) => {
+          const value = stockByCell.get(`${size}\\u0000${brand}`);
+          if (!value) return;
+          const x = sizeRight + brandIndex * brandColumnWidth + brandColumnWidth / 2;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(paperSize === 'a5' ? 9 : 10);
+          doc.setTextColor(25, 45, 105);
+          doc.text(value, x, baseline, { align: 'center' });
+        });
+      });
+
+      cursorY = bottom + groupGap;
+    });
   };
 
   if (usableGroups.length > 0) {
