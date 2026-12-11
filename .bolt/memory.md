@@ -18,23 +18,25 @@
 - Print to Manual buttons in Inventory page header, grouped under "Print to Manual" label: filled A5/A4 plus A5 Blank / A4 Blank
 - Responsive header: full labels on desktop, compact buttons on phone, `flex-wrap`
 - Manual book PDF: portrait; sections headed by color/thickness/glass type; two-column size layout; automatic page flow
+- Since pages mix thicknesses of one color, each size row shows its thickness (e.g. "4mm · 72 X 96") for readability
 
 ## Decisions, constraints & rationale
 
 - No extra UI/icon packages beyond lucide-react unless requested
 - Print to Manual uses currently filtered inventory (search, brand, category, status)
-- Sections print in order; a section starts a fresh page only when it can't fit; oversized sections continue marked "(cont.)"
-- **Print sort order (user-corrected): color first, then thickness** — Clear 3→12mm, then Black Tinted, then Brown, then Blue. Replaces earlier thickness-first sort.
-- **One color per page**: 3.5 Light Gold and 3.5 Black Tinted must never share a page; if space remains, next thickness of the *same* color (e.g. 4 Light Gold) continues on that page
-- **Figure/pattern glass is a separate section at the end**, after plain float glass; pattern items identified by names containing Bajri, Bindi, Karishma, Tameto, Victor, Fluted; sorted by color then thickness within their own section; headings marked "Figure"
+- Print sort order (user-corrected): color first, then thickness — Clear 3→12mm, then Black Tinted, then Brown, then Blue
+- **Strict one-color-per-page rule (user-corrected twice)**: all thicknesses of one color flow onto shared pages (3mm Clear → 4mm → 5mm … → 12mm on same/continuous pages). When a color's last thickness ends, leftover page space stays empty — never fill with another color. Next color starts a fresh page. Applies uniformly to all colors, filled and blank versions
+- Inventory page grouping matches print: one group per color, all thicknesses together; page key changes only when color changes
+- Figure/pattern glass is a separate section at the end, after plain float glass; pattern items identified by names containing Bajri, Bindi, Karishma, Tameto, Victor, Fluted; sorted by color then thickness within their own section; headings marked "Figure"
 - Blank printout shares layout/brand columns with filled version; only stock boxes are empty
 - Glass terminology: first number = thickness mm; "T" = tinted; "vanve" (Gujarati) = reflective; reflective grey treated as black; "Clear" = clear glass; right-hand index number = manual-book page number
 - User-confirmed index interpretations: 3–4mm black tinted grey = black; 7–8mm "T" = tinted; 13 = 3.5mm brown tinted; 20 = 3.5mm black reflective; 25 = 5mm light gold; 26 = 3.5mm blue reflective; 33 = 5mm green reflective and black mirror; page 34 = empty
 - Unreadable handwritten index labels are flagged to the user for confirmation, not guessed
+- Note: user may repeat/fragment instructions when a fix isn't right; re-confirm the rule interpretation and state the corrected rule plainly before rebuilding
 
 ## Open questions & assumptions
 
-- User asked for a test print of the new ordering; awaiting confirmation
+- Awaiting user's test print confirmation of the one-color-per-page ordering
 - Possible pattern-glass item names not in the known list may be mis-sorted — user will report exact names
 - Blank printout layout (wider rows / more writing space) preference still unconfirmed
 - Figure glass index not yet provided; await before building Figure data sections
