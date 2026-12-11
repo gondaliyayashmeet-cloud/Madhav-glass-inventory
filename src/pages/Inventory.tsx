@@ -510,14 +510,14 @@ export default function Inventory() {
     return groups;
   };
 
-  const handlePrintManual = (paperSize: 'a5' | 'a4') => {
+  const handlePrintManual = (paperSize: 'a5' | 'a4', blank = false) => {
     const groups = buildManualGroups();
     if (groups.length === 0) {
       toast('No items to print', 'warning');
       return;
     }
     const title = activeCompany?.name ? `${activeCompany.name} — Manual Stock Book` : 'Manual Stock Book';
-    exportManualBook('manual-stock-book', groups, title, paperSize);
+    exportManualBook('manual-stock-book', groups, title, paperSize, blank);
   };
 
   const showActionsCol = canEdit || canDelete;
@@ -553,6 +553,12 @@ export default function Inventory() {
             </Button>
             <Button variant="secondary" size="sm" onClick={() => handlePrintManual('a4')} className="h-8 px-2.5 text-xs">
               A4
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => handlePrintManual('a5', true)} className="h-8 px-2.5 text-xs" title="Blank stock boxes — write with pencil">
+              A5 Blank
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => handlePrintManual('a4', true)} className="h-8 px-2.5 text-xs" title="Blank stock boxes — write with pencil">
+              A4 Blank
             </Button>
           </div>
           {canManageBrands && (

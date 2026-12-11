@@ -213,6 +213,7 @@ export function exportManualBook(
   groups: ManualGroup[],
   title: string,
   paperSize: 'a5' | 'a4' = 'a5',
+  blank = false,
 ) {
   const format = paperSize === 'a5' ? 'a5' : 'a4';
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format });
@@ -329,6 +330,7 @@ export function exportManualBook(
         doc.text(size, tableLeft + 2, baseline);
 
         brands.forEach((brand, brandIndex) => {
+          if (blank) return;
           const value = stockByCell.get(`${size}\\u0000${brand}`);
           if (!value) return;
           const x = sizeRight + brandIndex * brandColumnWidth + brandColumnWidth / 2;
