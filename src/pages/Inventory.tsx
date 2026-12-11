@@ -473,31 +473,56 @@ export default function Inventory() {
     exportGroupedData(format, 'quick-stock-update', quickStockExportColumns, groups, 'Quick Stock Update');
   };
 
-  const buildManualGroups = (): ManualGroup[] => {
-    const typeKey = (item: { glass_type?: string | null }) =>
-      (item.glass_type ?? '').trim().toLowerCase();
-    const filtered = [...data].sort((a: any, b: any) => {
+  // Figure / pattern glass (fluted, bajri, bindi, etc.) is kept in its own section,
+  // separate from plain float glass
+  const FIGURE_PATTERN = /fluted|bajri|bindi|karishma|tameto|victor|figured?|nashik|frost/i;
+
+  const isFigureItem = (item: any) => {
+    if ((item.glass_type ?? '').trim().toLowerCase() === 'figure') return true;
+    return FIGURE_PATTERN.test(`${item.brand ?? ''} ${item.color ?? ''} ${item.glass_type ?? ''}`);
+  };
+
+  const COLOR_ORDER = ['clear', 'black tinted', 'brown', 'blue'];
+
+  const colorGroupKey = (color: string) => {
+    const c = (color ?? '').trim().toLowerCase();
+    for (let i = 0; i < COLOR_ORDER.length; i++) {
+      if (c.includes(COLOR_ORDER[i])) return i;
+    }
+    return COLOR_ORDER.length;
+  };
+
+  const buildManualGroups = (): { label: string; items: ManualGroup['items']; figure: boolean }[] => {
+    const sorted = [...data].sort((a: any, b: any) => {
+      const fDiff = Number(isFigureItem(a)) - Number(isFigureItem(b));
+      if (fDiff !== 0) return fDiff;
+      const cDiff = colorGroupKey(a.color) - colorGroupKey(b.color);
+      if (cDiff !== 0) return cDiff;
+      const ca = (a.color ?? '').trim().toLowerCase();
+      const cb = (b.color ?? '').trim().toLowerCase();
+      if (ca !== cb) return ca.localeCompare(cb);
       const tDiff = thicknessSortKey(a.thickness_mm) - thicknessSortKey(b.thickness_mm);
       if (tDiff !== 0) return tDiff;
-      const cDiff = colorSortKey(a.color) - colorSortKey(b.color);
-      if (cDiff !== 0) return cDiff;
-      const tDiff2 = typeKey(a).localeCompare(typeKey(b));
-      if (tDiff2 !== 0) return tDiff2;
       return sizeSortKey(a.size) - sizeSortKey(b.size);
     });
 
-    const groups: ManualGroup[] = [];
+    const groups: { label: string; items: ManualGroup['items']; figure: boolean }[] = [];
     let currentLabel = '';
     let currentItems: ManualGroup['items'] = [];
-    for (const item of filtered) {
+    let currentFigure = false;
+    let currentColorKey = '';
+    for (const item of sorted) {
       const mm = item.thickness_mm != null ? `${item.thickness_mm}mm` : 'No Thickness';
       const colorLabel = (item.color ?? 'No Color').trim() || 'No Color';
-      const typeLabel = (item.glass_type ?? '').trim() || 'No Type';
-      const label = `${mm} · ${colorLabel} · ${typeLabel}`;
-      if (label !== currentLabel) {
-        if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems });
+      const figure = isFigureItem(item);
+      const label = figure ? `${colorLabel} · ${mm} · Figure` : `${mm} · ${colorLabel}`;
+      const colorKey = `${figure}|${colorGroupKey(item.color)}|${colorLabel.toLowerCase()}`;
+      if (label !== currentLabel || colorKey !== currentColorKey) {
+        if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems, figure: currentFigure });
         currentLabel = label;
         currentItems = [];
+        currentFigure = figure;
+        currentColorKey = colorKey;
       }
       currentItems.push({
         size: item.size,
@@ -506,7 +531,7 @@ export default function Inventory() {
         unit: item.unit ?? 'pcs',
       });
     }
-    if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems });
+    if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems, figure: currentFigure });
     return groups;
   };
 
@@ -517,7 +542,8 @@ export default function Inventory() {
       return;
     }
     const title = activeCompany?.name ? `${activeCompany.name} — Manual Stock Book` : 'Manual Stock Book';
-    exportManualBook('manual-stock-book', groups, title, paperSize, blank);
+    // Each color block starts on its own page so two colors never share a page
+    exportManualBook('manual-stock-book', groups, title, paperSize, blank, true);
   };
 
   const showActionsCol = canEdit || canDelete;

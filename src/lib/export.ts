@@ -214,6 +214,7 @@ export function exportManualBook(
   title: string,
   paperSize: 'a5' | 'a4' = 'a5',
   blank = false,
+  startGroupsOnNewPage = false,
 ) {
   const format = paperSize === 'a5' ? 'a5' : 'a4';
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format });
@@ -347,7 +348,10 @@ export function exportManualBook(
 
   if (usableGroups.length > 0) {
     startPage(true);
-    usableGroups.forEach(drawGroup);
+    usableGroups.forEach((group, groupIndex) => {
+      if (groupIndex > 0 && startGroupsOnNewPage) startPage(false);
+      drawGroup(group);
+    });
   }
 
   doc.save(`${filename}.pdf`);
