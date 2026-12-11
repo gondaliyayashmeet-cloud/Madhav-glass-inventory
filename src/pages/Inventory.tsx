@@ -492,7 +492,7 @@ export default function Inventory() {
     return COLOR_ORDER.length;
   };
 
-  const buildManualGroups = (): { label: string; items: ManualGroup['items']; figure: boolean }[] => {
+  const buildManualGroups = (): ManualGroup[] => {
     const sorted = [...data].sort((a: any, b: any) => {
       const fDiff = Number(isFigureItem(a)) - Number(isFigureItem(b));
       if (fDiff !== 0) return fDiff;
@@ -506,32 +506,32 @@ export default function Inventory() {
       return sizeSortKey(a.size) - sizeSortKey(b.size);
     });
 
-    const groups: { label: string; items: ManualGroup['items']; figure: boolean }[] = [];
+    // One group per color: all thicknesses of that color flow onto shared pages.
+    // pageKey changes only when the color (or figure/plain split) changes, so the
+    // PDF starts a fresh page and leaves leftover space blank.
+    const groups: ManualGroup[] = [];
     let currentLabel = '';
     let currentItems: ManualGroup['items'] = [];
-    let currentFigure = false;
-    let currentColorKey = '';
+    let currentPageKey = '';
     for (const item of sorted) {
       const mm = item.thickness_mm != null ? `${item.thickness_mm}mm` : 'No Thickness';
       const colorLabel = (item.color ?? 'No Color').trim() || 'No Color';
       const figure = isFigureItem(item);
-      const label = figure ? `${colorLabel} · ${mm} · Figure` : `${mm} · ${colorLabel}`;
-      const colorKey = `${figure}|${colorGroupKey(item.color)}|${colorLabel.toLowerCase()}`;
-      if (label !== currentLabel || colorKey !== currentColorKey) {
-        if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems, figure: currentFigure });
-        currentLabel = label;
+      const pageKey = `${figure ? 'figure' : 'plain'}|${colorLabel.toLowerCase()}`;
+      if (pageKey !== currentPageKey) {
+        if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems, pageKey: currentPageKey });
+        currentLabel = colorLabel;
         currentItems = [];
-        currentFigure = figure;
-        currentColorKey = colorKey;
+        currentPageKey = pageKey;
       }
       currentItems.push({
-        size: item.size,
+        size: item.thickness_mm != null ? `${item.thickness_mm}mm · ${item.size}` : item.size,
         brand: item.brand ?? '',
         stock: String(item.current_stock ?? 0),
         unit: item.unit ?? 'pcs',
       });
     }
-    if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems, figure: currentFigure });
+    if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems, pageKey: currentPageKey });
     return groups;
   };
 
@@ -542,8 +542,7 @@ export default function Inventory() {
       return;
     }
     const title = activeCompany?.name ? `${activeCompany.name} — Manual Stock Book` : 'Manual Stock Book';
-    // Each color block starts on its own page so two colors never share a page
-    exportManualBook('manual-stock-book', groups, title, paperSize, blank, true);
+    exportManualBook('manual-stock-book', groups, title, paperSize, blank);
   };
 
   const showActionsCol = canEdit || canDelete;

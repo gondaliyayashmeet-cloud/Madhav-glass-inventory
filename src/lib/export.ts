@@ -206,6 +206,7 @@ function exportGroupedExcel(
 export interface ManualGroup {
   label: string;       // e.g. "5mm · Clear"
   items: { size: string; brand: string; stock: string; unit: string }[];
+  pageKey?: string;    // groups sharing a pageKey may share a page; a change always starts a new page
 }
 
 export function exportManualBook(
@@ -214,7 +215,6 @@ export function exportManualBook(
   title: string,
   paperSize: 'a5' | 'a4' = 'a5',
   blank = false,
-  startGroupsOnNewPage = false,
 ) {
   const format = paperSize === 'a5' ? 'a5' : 'a4';
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format });
@@ -348,8 +348,11 @@ export function exportManualBook(
 
   if (usableGroups.length > 0) {
     startPage(true);
-    usableGroups.forEach((group, groupIndex) => {
-      if (groupIndex > 0 && startGroupsOnNewPage) startPage(false);
+    let prevPageKey: string | undefined;
+    usableGroups.forEach((group) => {
+      // A color change always starts a fresh page, even if space remains
+      if (prevPageKey !== undefined && (group.pageKey ?? group.label) !== prevPageKey) startPage(false);
+      prevPageKey = group.pageKey ?? group.label;
       drawGroup(group);
     });
   }
