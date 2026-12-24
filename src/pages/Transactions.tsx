@@ -81,7 +81,11 @@ export default function Transactions() {
         .order('created_at', { ascending: false })
         .limit(100);
       if (error) throw error;
-      return data as Tx[];
+      return (data ?? []).map((row: any) => ({
+        ...row,
+        glass_items: Array.isArray(row.glass_items) ? row.glass_items[0] ?? null : row.glass_items,
+        customers: Array.isArray(row.customers) ? row.customers[0] ?? null : row.customers,
+      })) as Tx[];
     },
     enabled: !!activeCompanyId,
   });

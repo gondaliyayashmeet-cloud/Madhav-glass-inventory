@@ -1,5 +1,9 @@
+function normalizeDigits(s: string): string {
+  return s.replace(/[૦-૯]/g, (digit) => String(digit.charCodeAt(0) - 0x0ae6));
+}
+
 function tokenize(s: string): string[] {
-  return s
+  return normalizeDigits(s)
     .toLowerCase()
     .replace(/x/g, ' ')
     .split(/[^a-z0-9.]+/)
@@ -47,10 +51,22 @@ const FIELD_WEIGHTS: { key: keyof SearchableItem; weight: number }[] = [
 ];
 
 export function inventorySearchRank(item: SearchableItem, query: string): number {
-  const qTokens = tokenize(query);
-  if (qTokens.length === 0) return 1;
+  const normalizedQuery = normalizeDigits(query);
+  const thicknessMatch = normalizedQuery.match(/(\d+(?:\.\d+)?)\s*mm\b/i);
+  const queryWithoutThickness = thicknessMatch
+    ? normalizedQuery.replace(thicknessMatch[0], ' ')
+    : normalizedQuery;
+  const qTokens = tokenize(queryWithoutThickness);
 
-  let totalScore = 0;
+  if (thicknessMatch) {
+    const requestedThickness = Number(thicknessMatch[1]);
+    const itemThickness = item.thickness_mm == null ? NaN : Number(item.thickness_mm);
+    if (!Number.isFinite(itemThickness) || itemThickness !== requestedThickness) return 0;
+  }
+
+  if (qTokens.length === 0) return thicknessMatch ? 100 : 1;
+
+  let totalScore = thicknessMatch ? 100 : 0;
   for (const qt of qTokens) {
     let bestFieldScore = 0;
     for (const { key, weight } of FIELD_WEIGHTS) {
