@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { sizeSortKey } from './search';
 
 export type ExportFormat = 'pdf' | 'excel' | 'csv';
 
@@ -230,6 +231,8 @@ export function exportManualBook(
   const titleDate = new Date().toLocaleDateString('en-IN');
   const usableGroups = groups.filter((group) => group.items.length > 0);
   let cursorY = 0;
+  let sectionsOnPage = 0;
+  let forceNewPage = false;
 
   const drawPageHeader = () => {
     doc.setFont('helvetica', 'normal');
@@ -243,11 +246,24 @@ export function exportManualBook(
   const startPage = (firstPage: boolean) => {
     if (!firstPage) doc.addPage();
     drawPageHeader();
+    sectionsOnPage = 0;
+    forceNewPage = false;
   };
 
   const drawGroup = (group: ManualGroup) => {
-    const brands = [...new Set(group.items.map((item) => item.brand.trim()).filter(Boolean))];
-    const sizes = [...new Set(group.items.map((item) => item.size.trim()).filter(Boolean))];
+    const brands = [...new Set(group.items.map((item) => item.brand.trim()).filter(Boolean))].sort((a, b) => {
+      const preferred = ['gold plus', 'modi guard'];
+      const aIndex = preferred.indexOf(a.toLowerCase());
+      const bIndex = preferred.indexOf(b.toLowerCase());
+      if (aIndex !== -1 || bIndex !== -1) {
+        return (aIndex === -1 ? preferred.length : aIndex) - (bIndex === -1 ? preferred.length : bIndex);
+      }
+      return a.localeCompare(b);
+    });
+    const sizes = [...new Set(group.items.map((item) => item.size.trim()).filter(Boolean))].sort((a, b) => {
+      const sizeDiff = sizeSortKey(a) - sizeSortKey(b);
+      return sizeDiff !== 0 ? sizeDiff : a.localeCompare(b);
+    });
     if (brands.length === 0 || sizes.length === 0) return;
 
     const sizeColumnWidth = Math.min(paperSize === 'a5' ? 31 : 40, contentWidth * 0.3);
@@ -282,7 +298,9 @@ export function exportManualBook(
       const tableHeight = groupTitleHeight + tableHeaderHeight + chunk.length * rowHeight;
       const availableHeight = pageBottom - cursorY;
 
-      if (availableHeight < tableHeight && cursorY > margin + headerHeight) {
+      if (chunkIndex === 0 && (forceNewPage || sectionsOnPage >= 2)) {
+        startPage(false);
+      } else if (availableHeight < tableHeight && cursorY > margin + headerHeight) {
         startPage(false);
       }
 
@@ -343,14 +361,17 @@ export function exportManualBook(
       });
 
       cursorY = bottom + groupGap;
+      if (chunkIndex === 0) sectionsOnPage += 1;
     });
+
+    forceNewPage = chunks.length > 1;
   };
 
   if (usableGroups.length > 0) {
     startPage(true);
     let prevPageKey: string | undefined;
     usableGroups.forEach((group) => {
-      // A color change always starts a fresh page, even if space remains
+      // A category change starts a fresh page; thicknesses within one category can share it.
       if (prevPageKey !== undefined && (group.pageKey ?? group.label) !== prevPageKey) startPage(false);
       prevPageKey = group.pageKey ?? group.label;
       drawGroup(group);

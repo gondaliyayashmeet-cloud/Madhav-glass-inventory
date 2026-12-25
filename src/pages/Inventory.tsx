@@ -473,64 +473,86 @@ export default function Inventory() {
     exportGroupedData(format, 'quick-stock-update', quickStockExportColumns, groups, 'Quick Stock Update');
   };
 
-  // Figure / pattern glass (fluted, bajri, bindi, etc.) is kept in its own section,
-  // separate from plain float glass
-  const FIGURE_PATTERN = /fluted|bajri|bindi|karishma|tameto|victor|figured?|nashik|frost/i;
+  const FLOAT_CATEGORIES = ['clear', 'tinted', 'reflective', 'backpaint', 'aqua blue'];
+  const FIGURE_CATEGORIES = ['bajri', 'bindi', 'fluted', 'tameta', 'victor', 'kasumi', 'karishma'];
 
-  const isFigureItem = (item: any) => {
-    if ((item.glass_type ?? '').trim().toLowerCase() === 'figure') return true;
-    return FIGURE_PATTERN.test(`${item.brand ?? ''} ${item.color ?? ''} ${item.glass_type ?? ''}`);
+  const classifyManualItem = (item: any) => {
+    const text = `${item.color ?? ''} ${item.category_name ?? ''} ${item.glass_type ?? ''}`.trim().toLowerCase();
+    const figureCategory = FIGURE_CATEGORIES.find((category) => text.includes(category));
+    if (figureCategory || text.includes('figure')) {
+      return {
+        kind: 'figure' as const,
+        category: figureCategory ?? 'figure',
+        categoryOrder: figureCategory ? FIGURE_CATEGORIES.indexOf(figureCategory) : FIGURE_CATEGORIES.length,
+      };
+    }
+
+    const floatCategory = FLOAT_CATEGORIES.find((category) => text.includes(category) || (category === 'reflective' && text.includes('vanve')));
+    return {
+      kind: 'float' as const,
+      category: floatCategory ?? 'other float',
+      categoryOrder: floatCategory ? FLOAT_CATEGORIES.indexOf(floatCategory) : FLOAT_CATEGORIES.length,
+    };
   };
 
-  const COLOR_ORDER = ['clear', 'black tinted', 'brown', 'blue'];
-
-  const colorGroupKey = (color: string) => {
-    const c = (color ?? '').trim().toLowerCase();
-    for (let i = 0; i < COLOR_ORDER.length; i++) {
-      if (c.includes(COLOR_ORDER[i])) return i;
+  const manualColorLabel = (item: any, classification: ReturnType<typeof classifyManualItem>) => {
+    const rawColor = (item.color ?? '').trim();
+    const searchText = `${rawColor} ${item.category_name ?? ''} ${item.glass_type ?? ''}`.toLowerCase();
+    if (classification.kind === 'figure') {
+      return classification.category === 'figure'
+        ? rawColor || 'Figure'
+        : classification.category[0].toUpperCase() + classification.category.slice(1);
     }
-    return COLOR_ORDER.length;
+    if (classification.category === 'reflective' && /grey|gray|vanve/.test(searchText)) return 'Black Reflective';
+    return rawColor || classification.category[0].toUpperCase() + classification.category.slice(1);
   };
 
   const buildManualGroups = (): ManualGroup[] => {
     const sorted = [...data].sort((a: any, b: any) => {
-      const fDiff = Number(isFigureItem(a)) - Number(isFigureItem(b));
-      if (fDiff !== 0) return fDiff;
-      const cDiff = colorGroupKey(a.color) - colorGroupKey(b.color);
-      if (cDiff !== 0) return cDiff;
-      const ca = (a.color ?? '').trim().toLowerCase();
-      const cb = (b.color ?? '').trim().toLowerCase();
-      if (ca !== cb) return ca.localeCompare(cb);
-      const tDiff = thicknessSortKey(a.thickness_mm) - thicknessSortKey(b.thickness_mm);
-      if (tDiff !== 0) return tDiff;
-      return sizeSortKey(a.size) - sizeSortKey(b.size);
+      const classA = classifyManualItem(a);
+      const classB = classifyManualItem(b);
+      const kindDiff = Number(classA.kind === 'figure') - Number(classB.kind === 'figure');
+      if (kindDiff !== 0) return kindDiff;
+      const categoryDiff = classA.categoryOrder - classB.categoryOrder;
+      if (categoryDiff !== 0) return categoryDiff;
+      const colorDiff = manualColorLabel(a, classA).localeCompare(manualColorLabel(b, classB));
+      if (colorDiff !== 0) return colorDiff;
+      const thicknessDiff = thicknessSortKey(a.thickness_mm) - thicknessSortKey(b.thickness_mm);
+      if (thicknessDiff !== 0) return thicknessDiff;
+      const sizeDiff = sizeSortKey(a.size) - sizeSortKey(b.size);
+      if (sizeDiff !== 0) return sizeDiff;
+      return String(a.brand ?? '').localeCompare(String(b.brand ?? ''));
     });
 
-    // One group per color: all thicknesses of that color flow onto shared pages.
-    // pageKey changes only when the color (or figure/plain split) changes, so the
-    // PDF starts a fresh page and leaves leftover space blank.
     const groups: ManualGroup[] = [];
+    let currentKey = '';
     let currentLabel = '';
-    let currentItems: ManualGroup['items'] = [];
     let currentPageKey = '';
+    let currentItems: ManualGroup['items'] = [];
+
     for (const item of sorted) {
+      const classification = classifyManualItem(item);
+      const colorLabel = manualColorLabel(item, classification);
       const mm = item.thickness_mm != null ? `${item.thickness_mm}mm` : 'No Thickness';
-      const colorLabel = (item.color ?? 'No Color').trim() || 'No Color';
-      const figure = isFigureItem(item);
-      const pageKey = `${figure ? 'figure' : 'plain'}|${colorLabel.toLowerCase()}`;
-      if (pageKey !== currentPageKey) {
+      const kindLabel = classification.kind === 'figure' ? 'Figure' : 'Float';
+      const groupKey = `${classification.kind}|${classification.category}|${colorLabel.toLowerCase()}|${mm}`;
+      const pageKey = `${classification.kind}|${classification.category}`;
+
+      if (groupKey !== currentKey) {
         if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems, pageKey: currentPageKey });
-        currentLabel = colorLabel;
-        currentItems = [];
+        currentKey = groupKey;
+        currentLabel = `${mm} · ${colorLabel} · ${kindLabel}`;
         currentPageKey = pageKey;
+        currentItems = [];
       }
       currentItems.push({
-        size: item.thickness_mm != null ? `${item.thickness_mm}mm · ${item.size}` : item.size,
+        size: item.size,
         brand: item.brand ?? '',
         stock: String(item.current_stock ?? 0),
         unit: item.unit ?? 'pcs',
       });
     }
+
     if (currentItems.length > 0) groups.push({ label: currentLabel, items: currentItems, pageKey: currentPageKey });
     return groups;
   };
